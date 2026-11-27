@@ -1,0 +1,32 @@
+name: Build StudyGrind Simulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project StudyGrind.xcodeproj -scheme StudyGrind -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simulator-build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+      - name: Package simulator app
+        run: |
+          mkdir -p output
+          cd simulator-build/Build/Products/Debug-iphonesimulator
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent StudyGrind.app "$GITHUB_WORKSPACE/output/StudyGrind-Simulator.zip"
+          /usr/bin/unzip -t "$GITHUB_WORKSPACE/output/StudyGrind-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudyGrind-Simulator
+          path: output/StudyGrind-Simulator.zip
+          if-no-files-found: error
+          retention-days: 14

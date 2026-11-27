@@ -1,0 +1,27 @@
+import Foundation
+func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condition() { fatalError(message) } }
+let start = Date(timeIntervalSince1970: 1_800_000_000)
+var timer = RunningSession(subject: .math, date: start, resumed: start)
+check(timer.elapsed(at: start.addingTimeInterval(3600)) == 3600, "elapsed from timestamp")
+timer.pause(at: start.addingTimeInterval(3600))
+check(timer.elapsed(at: start.addingTimeInterval(4200)) == 3600, "paused time excluded")
+timer.resume(at: start.addingTimeInterval(4200))
+check(timer.elapsed(at: start.addingTimeInterval(7800)) == 7200, "resumed elapsed")
+let encoded = try JSONEncoder().encode(timer)
+let recovered = try JSONDecoder().decode(RunningSession.self, from: encoded)
+check(recovered.elapsed(at: start.addingTimeInterval(7800)) == 7200, "timer restore")
+let today = StudyMath.day(start)
+let yesterday = StudyMath.calendar.date(byAdding: .day, value: -1, to: today)!
+let entries = [StudySession(subject: .math, date: today, seconds: 10800, note: "Funkcja kwadratowa", tasks: 11), StudySession(subject: .english, date: yesterday, seconds: 1800)]
+check(StudyMath.total(entries) == 12600, "total")
+check(StudyMath.total(StudyMath.daySessions(entries, today)) == 10800, "day totals")
+check(StudyMath.streak(entries, now: today) == 2, "streak")
+check(StudyMath.week(today).count == 7, "week size")
+check(StudyMath.calendar.component(.weekday, from: StudyMath.week(today)[0]) == 2, "Monday start")
+check(StudyMath.days(ending: today, count: 7).last == today, "last seven days")
+check(StudyMath.duration(10800) == "3 h 00 min", "duration format")
+check(StudyMath.clock(3661) == "01:01:01", "clock format")
+let data = StudyData(sessions: entries, running: recovered)
+let roundtrip = try JSONDecoder().decode(StudyData.self, from: JSONEncoder().encode(data))
+check(roundtrip.sessions == entries && roundtrip.running == recovered, "backup roundtrip")
+print("PASS: 12 assertions — timer, pause, recovery, calendar, totals, streak, formatting, backup")
